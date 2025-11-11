@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
+import { API_URL } from "../config";
 
 export default function Dashboard() {
   const navigate = useNavigate();
@@ -25,7 +26,7 @@ export default function Dashboard() {
 
   const loadPosts = async () => {
     try {
-      const res = await fetch(`http://127.0.0.1:5000/moderated_posts?username=${loggedInUser}`);
+      const res = await fetch(`${API_URL}/moderated_posts?username=${loggedInUser}`);
       const data = await res.json();
 
       if (data.length > posts.length && data.length > 0) {

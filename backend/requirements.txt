@@ -1,6 +1,6 @@
 Flask
 flask-cors
-mysql-connector-python
+supabase
 torch
 transformers
 requests

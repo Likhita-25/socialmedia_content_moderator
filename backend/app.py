@@ -1,6 +1,6 @@
 from flask import Flask, request, jsonify, send_from_directory
 from flask_cors import CORS
-import mysql.connector
+from supabase import create_client, Client
 from transformers import pipeline
 import torch
 import re
@@ -8,19 +8,15 @@ import random
 import requests
 import os
 
-app = Flask(__name__, static_folder="../frontend/build")
+app = Flask(__name__, static_folder="../dist")
 CORS(app)
 
 # -----------------------------
-# Database connection helper
+# Supabase Client Setup
 # -----------------------------
-def get_db_connection():
-    return mysql.connector.connect(
-        host=os.environ.get("DB_HOST", "localhost"),
-        user=os.environ.get("DB_USER", "root"),
-        password=os.environ.get("DB_PASSWORD", "Likhita@4187"),
-        database=os.environ.get("DB_NAME", "social_app")
-    )
+SUPABASE_URL = os.environ.get("VITE_SUPABASE_URL", "")
+SUPABASE_KEY = os.environ.get("VITE_SUPABASE_ANON_KEY", "")
+supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
 
 # -----------------------------
 # ML Models
@@ -38,7 +34,7 @@ sentiment_analyzer = pipeline(
 # -----------------------------
 HF_API_KEY = os.environ.get("HF_API_KEY")
 HF_API_URL = "https://api-inference.huggingface.co/models/google/flan-t5-small"
-HF_HEADERS = {"Authorization": f"Bearer {HF_API_KEY}"}
+HF_HEADERS = {"Authorization": f"Bearer {HF_API_KEY}"} if HF_API_KEY else {}
 
 # -----------------------------
 # Polite suggestion pool
@@ -119,13 +115,14 @@ def replace_harsh_phrases(text):
 def rewrite_post(text):
     prompt = f"Rewrite politely and positively: {text}"
     try:
-        response = requests.post(HF_API_URL, headers=HF_HEADERS, json={"inputs": prompt})
-        result = response.json()
-        if isinstance(result, list) and "generated_text" in result[0]:
-            polite_text = result[0]["generated_text"].strip()
-            polite_text = dynamic_bad_word_replace(polite_text)
-            polite_text = replace_harsh_phrases(polite_text)
-            return polite_text
+        if HF_API_KEY:
+            response = requests.post(HF_API_URL, headers=HF_HEADERS, json={"inputs": prompt})
+            result = response.json()
+            if isinstance(result, list) and "generated_text" in result[0]:
+                polite_text = result[0]["generated_text"].strip()
+                polite_text = dynamic_bad_word_replace(polite_text)
+                polite_text = replace_harsh_phrases(polite_text)
+                return polite_text
         return replace_harsh_phrases(dynamic_bad_word_replace(text))
     except Exception as e:
         print("Rewriter API error:", e)
@@ -149,7 +146,7 @@ def detect_sensitive_topics(text):
 # -----------------------------
 # Routes
 # -----------------------------
-@app.route("/register", methods=["POST"])
+@app.route("/api/register", methods=["POST"])
 def register():
     data = request.json
     username = data.get("username")
@@ -158,35 +155,39 @@ def register():
     if not username or not password:
         return jsonify({"error": "Username and password required"}), 400
 
-    db = get_db_connection()
-    cursor = db.cursor(dictionary=True)
-    cursor.execute("SELECT * FROM users WHERE username=%s", (username,))
-    if cursor.fetchone():
-        cursor.close(); db.close()
-        return jsonify({"error": "User already exists"}), 400
+    try:
+        result = supabase.table("users").select("*").eq("username", username).execute()
+        if result.data:
+            return jsonify({"error": "User already exists"}), 400
 
-    cursor.execute("INSERT INTO users (username, password) VALUES (%s, %s)", (username, password))
-    db.commit(); cursor.close(); db.close()
-    return jsonify({"message": "User registered successfully"}), 201
+        supabase.table("users").insert({
+            "username": username,
+            "password": password
+        }).execute()
 
-@app.route("/login", methods=["POST"])
+        return jsonify({"message": "User registered successfully"}), 201
+    except Exception as e:
+        print(f"Registration error: {e}")
+        return jsonify({"error": "Registration failed"}), 500
+
+@app.route("/api/login", methods=["POST"])
 def login():
     data = request.json
     username = data.get("username")
     password = data.get("password")
 
-    db = get_db_connection()
-    cursor = db.cursor(dictionary=True)
-    cursor.execute("SELECT * FROM users WHERE username=%s AND password=%s", (username, password))
-    user = cursor.fetchone()
-    cursor.close(); db.close()
+    try:
+        result = supabase.table("users").select("*").eq("username", username).eq("password", password).execute()
 
-    if user:
-        return jsonify({"message": "Login successful", "user": user})
-    else:
-        return jsonify({"error": "Invalid credentials"}), 401
+        if result.data:
+            return jsonify({"message": "Login successful", "user": result.data[0]})
+        else:
+            return jsonify({"error": "Invalid credentials"}), 401
+    except Exception as e:
+        print(f"Login error: {e}")
+        return jsonify({"error": "Login failed"}), 500
 
-@app.route("/post", methods=["POST"])
+@app.route("/api/post", methods=["POST"])
 def post_route():
     data = request.json
     username = data.get("username")
@@ -206,87 +207,95 @@ def post_route():
         score *= 0.6
 
     sensitive_detected = detect_sensitive_topics(corrected_text)
-    db = get_db_connection()
-    cursor = db.cursor(dictionary=True)
 
-    if sensitive_detected:
-        suggestions, severity = generate_dynamic_suggestions(corrected_text)
-        rewritten_post = rewrite_post(corrected_text)
-        cursor.execute(
-            "INSERT INTO sensitive_posts (username, content, sentiment, topics, suggestion) VALUES (%s, %s, %s, %s, %s)",
-            (username, corrected_text, "NEGATIVE", ", ".join(sensitive_detected), ". ".join(suggestions))
-        )
-        db.commit(); cursor.close(); db.close()
-        return jsonify({
-            "status": "alert",
-            "message": "Sensitive topics detected! Post rewritten and flagged for review.",
-            "topics": sensitive_detected,
-            "sensitivity_score": round(score * 100, 2),
-            "suggestions": suggestions,
-            "auto_correction": rewritten_post
-        })
+    try:
+        if sensitive_detected:
+            suggestions, severity = generate_dynamic_suggestions(corrected_text)
+            rewritten_post = rewrite_post(corrected_text)
+            supabase.table("sensitive_posts").insert({
+                "username": username,
+                "content": corrected_text,
+                "sentiment": "NEGATIVE",
+                "topics": ", ".join(sensitive_detected),
+                "suggestion": ". ".join(suggestions)
+            }).execute()
 
-    if label == "POSITIVE":
-        cursor.execute(
-            "INSERT INTO moderated_posts (username, content, sentiment) VALUES (%s, %s, %s)",
-            (username, corrected_text, "POSITIVE")
-        )
-        db.commit(); cursor.close(); db.close()
-        return jsonify({
-            "status": "approved",
-            "message": "Post saved successfully",
-            "sentiment": "POSITIVE",
-            "sensitivity_score": round((1 - score) * 100, 2)
-        })
-    else:
-        suggestions, severity = generate_dynamic_suggestions(corrected_text)
-        rewritten_post = rewrite_post(corrected_text)
-        cursor.execute(
-            "INSERT INTO negative_posts (username, content, sentiment, suggestion) VALUES (%s, %s, %s, %s)",
-            (username, corrected_text, "NEGATIVE", ". ".join(suggestions))
-        )
-        db.commit(); cursor.close(); db.close()
-        return jsonify({
-            "status": "rejected",
-            "message": "Post seems negative and suggestions have been saved.",
-            "sentiment": "NEGATIVE",
-            "sensitivity_score": round(score * 100, 2),
-            "suggestions": suggestions,
-            "auto_correction": rewritten_post
-        })
+            return jsonify({
+                "status": "alert",
+                "message": "Sensitive topics detected! Post rewritten and flagged for review.",
+                "topics": sensitive_detected,
+                "sensitivity_score": round(score * 100, 2),
+                "suggestions": suggestions,
+                "auto_correction": rewritten_post
+            })
 
-@app.route("/moderated_posts", methods=["GET"])
+        if label == "POSITIVE":
+            supabase.table("moderated_posts").insert({
+                "username": username,
+                "content": corrected_text,
+                "sentiment": "POSITIVE"
+            }).execute()
+
+            return jsonify({
+                "status": "approved",
+                "message": "Post saved successfully",
+                "sentiment": "POSITIVE",
+                "sensitivity_score": round((1 - score) * 100, 2)
+            })
+        else:
+            suggestions, severity = generate_dynamic_suggestions(corrected_text)
+            rewritten_post = rewrite_post(corrected_text)
+            supabase.table("negative_posts").insert({
+                "username": username,
+                "content": corrected_text,
+                "sentiment": "NEGATIVE",
+                "suggestion": ". ".join(suggestions)
+            }).execute()
+
+            return jsonify({
+                "status": "rejected",
+                "message": "Post seems negative and suggestions have been saved.",
+                "sentiment": "NEGATIVE",
+                "sensitivity_score": round(score * 100, 2),
+                "suggestions": suggestions,
+                "auto_correction": rewritten_post
+            })
+    except Exception as e:
+        print(f"Post creation error: {e}")
+        return jsonify({"error": "Failed to create post"}), 500
+
+@app.route("/api/moderated_posts", methods=["GET"])
 def get_moderated_posts():
     username = request.args.get("username")
-    db = get_db_connection()
-    cursor = db.cursor(dictionary=True)
 
-    if username:
-        cursor.execute("SELECT * FROM moderated_posts WHERE username=%s ORDER BY created_at DESC", (username,))
-    else:
-        cursor.execute("SELECT * FROM moderated_posts ORDER BY created_at DESC")
+    try:
+        if username:
+            result = supabase.table("moderated_posts").select("*").eq("username", username).order("created_at", desc=True).execute()
+        else:
+            result = supabase.table("moderated_posts").select("*").order("created_at", desc=True).execute()
 
-    posts = cursor.fetchall()
-    cursor.close(); db.close()
-    return jsonify(posts)
+        return jsonify(result.data)
+    except Exception as e:
+        print(f"Fetch posts error: {e}")
+        return jsonify([])
 
-@app.route("/analytics_posts", methods=["GET"])
+@app.route("/api/analytics_posts", methods=["GET"])
 def analytics_posts():
     username = request.args.get("username")
     if not username:
         return jsonify({"error": "Username required"}), 400
 
-    db = get_db_connection()
-    cursor = db.cursor(dictionary=True)
-    cursor.execute("SELECT id, content, sentiment FROM moderated_posts WHERE username=%s", (username,))
-    approved = cursor.fetchall()
-    cursor.execute("SELECT id, content, sentiment, suggestion FROM negative_posts WHERE username=%s", (username,))
-    rejected = cursor.fetchall()
-    cursor.close(); db.close()
-    return jsonify({
-        "approved": approved,
-        "rejected": rejected
-    })
+    try:
+        approved = supabase.table("moderated_posts").select("id, content, sentiment").eq("username", username).execute()
+        rejected = supabase.table("negative_posts").select("id, content, sentiment, suggestion").eq("username", username).execute()
+
+        return jsonify({
+            "approved": approved.data,
+            "rejected": rejected.data
+        })
+    except Exception as e:
+        print(f"Analytics error: {e}")
+        return jsonify({"approved": [], "rejected": []})
 
 # -----------------------------
 # Serve React frontend
@@ -294,10 +303,10 @@ def analytics_posts():
 @app.route("/", defaults={"path": ""})
 @app.route("/<path:path>")
 def serve(path):
-    if path != "" and os.path.exists("frontend/build/" + path):
-        return send_from_directory("frontend/build", path)
+    if path != "" and os.path.exists(os.path.join(app.static_folder, path)):
+        return send_from_directory(app.static_folder, path)
     else:
-        return send_from_directory("frontend/build", "index.html")
+        return send_from_directory(app.static_folder, "index.html")
 
 # -----------------------------
 # Main Entry
