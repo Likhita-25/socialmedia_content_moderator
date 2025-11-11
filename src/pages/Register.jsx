@@ -10,9 +10,8 @@ function Register() {
 
   const handleRegister = async (e) => {
     e.preventDefault();
-    try {
-      // ✅ Use relative path instead of full URL
-      const response = await axios.post("/register", { username, password });
+try { const response = await axios.post("http://127.0.0.1:5000/register", { username, password, });
+
 
       setMessage(response.data.message);
 
@@ -70,6 +69,7 @@ function Register() {
 
   const buttonStyle = {
     padding: "12px 25px",
+    // Vibrant gradient for the primary button
     background: "linear-gradient(45deg, #4a90e2, #6a40e6)", 
     color: "#fff",
     border: "none",
@@ -87,6 +87,7 @@ function Register() {
     padding: "12px",
     borderRadius: "8px",
     textAlign: "center",
+    // Dynamic styling for success/error in the dark theme
     backgroundColor: message.includes("successfully") 
       ? "rgba(0, 255, 0, 0.1)"
       : "rgba(255, 0, 0, 0.1)", 
@@ -104,7 +105,6 @@ function Register() {
     fontWeight: "600", 
     color: "#b0c4ff" 
   };
-
   // --- END STYLES ---
 
   return (
@@ -137,6 +137,7 @@ function Register() {
           <button
             type="submit"
             style={buttonStyle}
+            // Hover effect for the button
             onMouseEnter={(e) => {
                 e.currentTarget.style.transform = "scale(1.05)";
                 e.currentTarget.style.boxShadow = "0 6px 20px rgba(74, 144, 226, 0.6)";

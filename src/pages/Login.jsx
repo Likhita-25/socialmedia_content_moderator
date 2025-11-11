@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 
+
 function Login() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -24,8 +25,11 @@ function Login() {
         return;
       }
 
-      // ✅ If not found in localStorage, try backend
-      const response = await axios.post("/login", { username, password }); // 🔹 Changed URL
+      // ✅ If not found in localStorage, try backend (optional)
+      const response = await axios.post("http://127.0.0.1:5000/login", {
+        username,
+        password,
+      });
 
       setMessage(response.data.message);
 
@@ -50,7 +54,7 @@ function Login() {
     alignItems: "center",
     minHeight: "100vh",
     fontFamily: "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif",
-    backgroundColor: "#1c2a4f",
+    backgroundColor: "#1c2a4f", // Dark blue background
     color: "#e0e7ff",
     padding: "20px",
   };
@@ -58,7 +62,7 @@ function Login() {
   const cardStyle = {
     maxWidth: "400px",
     width: "100%",
-    backgroundColor: "rgba(255, 255, 255, 0.08)",
+    backgroundColor: "rgba(255, 255, 255, 0.08)", // Frosted glass effect
     backdropFilter: "blur(10px)",
     border: "1px solid rgba(255, 255, 255, 0.2)",
     borderRadius: "20px",
@@ -80,10 +84,11 @@ function Login() {
 
   const buttonStyle = {
     padding: "12px 25px",
+    // Vibrant gradient for the primary button
     background: "linear-gradient(45deg, #4a90e2, #6a40e6)", 
     color: "#fff",
     border: "none",
-    borderRadius: "50px",
+    borderRadius: "50px", // Pill shape
     cursor: "pointer",
     fontSize: "1.1rem",
     fontWeight: "600",
@@ -97,6 +102,7 @@ function Login() {
     padding: "12px",
     borderRadius: "8px",
     textAlign: "center",
+    // Dynamic styling for success/error in the dark theme
     backgroundColor: message.includes("successful") 
       ? "rgba(0, 255, 0, 0.1)"
       : "rgba(255, 0, 0, 0.1)", 
@@ -114,8 +120,8 @@ function Login() {
     fontWeight: "600", 
     color: "#b0c4ff" 
   };
-
   // --- END STYLES ---
+
 
   return (
     <div style={containerStyle}>
@@ -147,13 +153,14 @@ function Login() {
           <button
             type="submit"
             style={buttonStyle}
+            // Hover effect for the button
             onMouseEnter={(e) => {
-              e.currentTarget.style.transform = "scale(1.05)";
-              e.currentTarget.style.boxShadow = "0 6px 20px rgba(74, 144, 226, 0.6)";
+                e.currentTarget.style.transform = "scale(1.05)";
+                e.currentTarget.style.boxShadow = "0 6px 20px rgba(74, 144, 226, 0.6)";
             }}
             onMouseLeave={(e) => {
-              e.currentTarget.style.transform = "scale(1)";
-              e.currentTarget.style.boxShadow = "0 4px 15px rgba(74, 144, 226, 0.4)";
+                e.currentTarget.style.transform = "scale(1)";
+                e.currentTarget.style.boxShadow = "0 4px 15px rgba(74, 144, 226, 0.4)";
             }}
           >
             Login
