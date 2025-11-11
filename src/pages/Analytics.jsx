@@ -19,7 +19,7 @@ export default function Analytics() {
 
   const loadPosts = async () => {
     try {
-      const res = await fetch(`http://127.0.0.1:5000/analytics_posts?username=${username}`);
+      const res = await fetch(`https://socialmedia-content-moderator-ehkz.vercel.app/analytics_posts?username=${username}`);
       const data = await res.json();
 
       if (data.error) {

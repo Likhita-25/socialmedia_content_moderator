@@ -26,7 +26,7 @@ function Login() {
       }
 
       // ✅ If not found in localStorage, try backend (optional)
-      const response = await axios.post("http://127.0.0.1:5000/login", {
+      const response = await axios.post("https://socialmedia-content-moderator-ehkz.vercel.app/login", {
         username,
         password,
       });

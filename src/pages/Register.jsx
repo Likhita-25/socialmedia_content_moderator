@@ -10,7 +10,7 @@ function Register() {
 
   const handleRegister = async (e) => {
     e.preventDefault();
-try { const response = await axios.post("http://127.0.0.1:5000/register", { username, password, });
+try { const response = await axios.post("https://socialmedia-content-moderator-ehkz.vercel.app/register", { username, password, });
 
 
       setMessage(response.data.message);
