@@ -1,3 +1,7 @@
-Flask>=2.3,<4
-openai>=1.0.0
-flask-cors>=3.0.10
+Flask
+flask-cors
+mysql-connector-python
+torch
+transformers
+requests
+gunicorn
