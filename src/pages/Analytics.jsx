@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { PieChart, Pie, Cell, Tooltip, Legend, BarChart, Bar, XAxis, YAxis, ResponsiveContainer } from "recharts";
 import { useNavigate, useLocation } from "react-router-dom";
-
+import { API_URL } from "./api"; 
 export default function Analytics() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -19,8 +19,9 @@ export default function Analytics() {
 
   const loadPosts = async () => {
     try {
-      const res = await fetch(`http://127.0.0.1:5000/analytics_posts?username=${username}`);
-      const data = await res.json();
+     const res = await fetch(`${API_URL}/analytics_posts?username=${username}`);
+const data = await res.json();
+
 
       if (data.error) {
         console.error(data.error);
