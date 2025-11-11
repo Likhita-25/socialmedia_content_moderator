@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { API_URL } from "./api";
 
 
 function Feed() {
@@ -29,12 +28,12 @@ function Feed() {
   const handlePost = async (textToPost) => {
     if (!textToPost.trim()) return;
 
- try {
-  const response = await fetch(`${API_URL}/post`, {   // ✅ updated URL
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ username: loggedInUser, text: textToPost }),
-  });
+    try {
+      const response = await fetch("http://127.0.0.1:5000/post", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: loggedInUser, text: textToPost }),
+      });
 
       const data = await response.json();
       setResult(data);

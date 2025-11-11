@@ -2,7 +2,6 @@ import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 
-import { API_URL } from "./api";
 
 function Login() {
   const [username, setUsername] = useState("");
@@ -27,10 +26,11 @@ function Login() {
       }
 
       // ✅ If not found in localStorage, try backend (optional)
-      const response = await axios.post(`${API_URL}/login`, {
-  username,
-  password,
-});
+      const response = await axios.post("http://127.0.0.1:5000/login", {
+        username,
+        password,
+      });
+
       setMessage(response.data.message);
 
       if (response.data.message === "Login successful") {
